@@ -76,9 +76,12 @@ ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-betw
 <script>
 // Penghubung ke Worker Cloudflare. API key AI TIDAK ada di file ini.
 (()=>{
+  // Ganti dengan alamat Worker-mu (muncul setelah npx wrangler deploy)
+  const WORKER_URL='https://tracker-cpns.mnaufansidiq.workers.dev';
+  const DASAR=location.hostname.endsWith('github.io')?WORKER_URL:'';
   let token=sessionStorage.getItem('cpns_token')||'';
   async function api(path,opt={}){
-    const r=await fetch('/api/'+path,{...opt,headers:{'x-token':token,'content-type':'application/json'}});
+    const r=await fetch(DASAR+'/api/'+path,{...opt,headers:{'x-token':token,'content-type':'application/json'}});
     if(!r.ok)throw{code:r.status===429?'rate_limited':'gagal'};
     return r.json();
   }
@@ -87,7 +90,7 @@ ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-betw
     const username=document.getElementById('u').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
     pesan('Memproses\u2026');
     try{
-      const r=await fetch('/api/'+jenis,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:document.getElementById('pw').value})});
+      const r=await fetch(DASAR+'/api/'+jenis,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:document.getElementById('pw').value})});
       const d=await r.json();
       if(!r.ok){pesan(d.error||'Gagal. Coba lagi.');return false}
       token=d.token;sessionStorage.setItem('cpns_token',token);
