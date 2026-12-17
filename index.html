@@ -27,9 +27,9 @@ ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-betw
 </style></head><body><main>
 <h1>Tracker Belajar CPNS</h1>
 <section id="login">
-  <h2>Masuk dengan username</h2>
-  <div class="row"><label>Username<input id="u" maxlength="30" placeholder="contoh: sari_01" autocomplete="username"></label><button class="utama" id="masuk">Masuk</button></div>
-  <p class="mute">Username baru otomatis dibuatkan profil. Tanpa password: siapa pun yang bisa membuka halaman ini dan tahu username kamu bisa melihat dan mengubah datanya. Skor dan menit belajarmu juga tampil di tabel perbandingan.</p>
+  <h2>Masuk atau daftar</h2>
+  <div class="row"><label>Username<input id="u" maxlength="30" placeholder="contoh: sari_01" autocomplete="username"></label><label>Password (min. 8 karakter)<input type="password" id="pw" autocomplete="current-password"></label><button class="utama" id="masuk">Masuk</button><button id="daftar">Daftar</button></div>
+  <p class="mute">Belum punya akun? Isi username dan password, lalu tekan Daftar. Skor dan menit belajarmu tampil di tabel perbandingan.</p>
 </section>
 <p class="mute" id="status" role="status"></p>
 <div id="app" hidden>
@@ -76,14 +76,26 @@ ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-betw
 <script>
 // Penghubung ke Worker Cloudflare. API key AI TIDAK ada di file ini.
 (()=>{
+  let token=sessionStorage.getItem('cpns_token')||'';
   async function api(path,opt={}){
-    let kode=localStorage.getItem('cpns_akses')||prompt('Masukkan kode akses:')||'';
-    localStorage.setItem('cpns_akses',kode);
-    const r=await fetch('/api/'+path,{...opt,headers:{'x-kode':kode,'content-type':'application/json'}});
-    if(r.status===401){localStorage.removeItem('cpns_akses');alert('Kode akses salah. Coba lagi.')}
+    const r=await fetch('/api/'+path,{...opt,headers:{'x-token':token,'content-type':'application/json'}});
     if(!r.ok)throw{code:r.status===429?'rate_limited':'gagal'};
     return r.json();
   }
+  window.otentikasi=async jenis=>{
+    const pesan=t=>document.getElementById('status').textContent=t;
+    const username=document.getElementById('u').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    pesan('Memproses\u2026');
+    try{
+      const r=await fetch('/api/'+jenis,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:document.getElementById('pw').value})});
+      const d=await r.json();
+      if(!r.ok){pesan(d.error||'Gagal. Coba lagi.');return false}
+      token=d.token;sessionStorage.setItem('cpns_token',token);
+      document.getElementById('pw').value='';
+      return true;
+    }catch(e){pesan('Tidak bisa terhubung ke server.');return false}
+  };
+  window.lupakanSesi=()=>{token='';sessionStorage.removeItem('cpns_token')};
   const snap=d=>({exists:!!d,data:()=>d,metadata:{fromCache:false}});
   const db={
     doc:p=>{const u=p.split('/')[1];return{
@@ -336,8 +348,9 @@ function render(){
   }
   $('jml').textContent=`Materi dikuasai: ${selesai} dari ${total}`;
 }
-$('masuk').onclick=masuk;
-$('u').onkeydown=e=>{if(e.key==='Enter')masuk()};
+$('masuk').onclick=async()=>{if(await otentikasi('masuk'))masuk()};
+$('daftar').onclick=async()=>{if(await otentikasi('daftar'))masuk()};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('masuk').click()};
 $('hapus').onclick=()=>{$('tanyaHapus').textContent=`Hapus pengguna "${user}" beserta semua skor, catatan belajar, dan programnya? Tindakan ini tidak bisa dibatalkan.`;$('yakin').hidden=false};
 $('batalHapus').onclick=()=>$('yakin').hidden=true;
 $('yaHapus').onclick=async()=>{
@@ -350,7 +363,7 @@ $('yaHapus').onclick=async()=>{
   }catch(e){status('Gagal menghapus. Cek koneksi atau izin aksesmu, lalu coba lagi.')}
   $('yaHapus').disabled=false;
 };
-$('keluar').onclick=()=>{$('yakin').hidden=true;user=data=null;bersihkanAI();$('app').hidden=true;$('login').hidden=false;$('u').value='';status('')};
+$('keluar').onclick=()=>{lupakanSesi();$('yakin').hidden=true;user=data=null;bersihkanAI();$('app').hidden=true;$('login').hidden=false;$('u').value='';status('')};
 $('ujian').onchange=e=>{data.ujian=e.target.value;simpan();render()};
 $('target').onchange=e=>{data.target=Math.max(10,+e.target.value||90);simpan();render()};
 $('file').onchange=async e=>{
